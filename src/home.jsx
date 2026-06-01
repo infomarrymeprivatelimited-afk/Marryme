@@ -1,32 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-
-// Dummy profile data (same as search.jsx)
-const DUMMY = [
-  { id:1,  regId:"MAT1001", name:"Aravind Kumar",    caste:"Brahmin",     gender:"Male",   language:"Tamil",     marital:"Single",           age:27, phone:"9876543211", photo:"https://i.pravatar.cc/80?img=11" },
-  { id:2,  regId:"MAT1002", name:"Priya Devi",        caste:"Vellalar",    gender:"Female", language:"Tamil",     marital:"Single",           age:24, phone:"9876543212", photo:"https://i.pravatar.cc/80?img=47" },
-  { id:3,  regId:"MAT1003", name:"Karthik Raja",      caste:"Gounder",     gender:"Male",   language:"Tamil",     marital:"Divorce",          age:31, phone:"9876543213", photo:"https://i.pravatar.cc/80?img=15" },
-  { id:4,  regId:"MAT1004", name:"Meena Lakshmi",     caste:"Nadar",       gender:"Female", language:"Tamil",     marital:"Widow",            age:29, phone:"9876543214", photo:"https://i.pravatar.cc/80?img=49" },
-  { id:5,  regId:"MAT1005", name:"Venkatesh Raman",   caste:"Pillai",      gender:"Male",   language:"Telugu",    marital:"Single",           age:26, phone:"9876543215", photo:"https://i.pravatar.cc/80?img=13" },
-  { id:6,  regId:"MAT1006", name:"Anitha Selvam",     caste:"Mudaliar",    gender:"Female", language:"Tamil",     marital:"Awaiting Divorce", age:33, phone:"9876543216", photo:"https://i.pravatar.cc/80?img=44" },
-  { id:7,  regId:"MAT1007", name:"Suresh Balaji",     caste:"Vishwakarma", gender:"Male",   language:"Tamil",     marital:"Single",           age:28, phone:"9876543217", photo:"https://i.pravatar.cc/80?img=17" },
-  { id:8,  regId:"MAT1008", name:"Kavitha Nair",      caste:"Others",      gender:"Female", language:"Malayalam", marital:"Single",           age:25, phone:"9876543218", photo:"https://i.pravatar.cc/80?img=48" },
-  { id:9,  regId:"MAT1009", name:"Dinesh Kannan",     caste:"Chettiar",    gender:"Male",   language:"Tamil",     marital:"Divorce",          age:35, phone:"9876543219", photo:"https://i.pravatar.cc/80?img=19" },
-  { id:10, regId:"MAT1010", name:"Saranya Priya",     caste:"Brahmin",     gender:"Female", language:"Tamil",     marital:"Single",           age:23, phone:"9876543220", photo:"https://i.pravatar.cc/80?img=46" },
-  { id:11, regId:"MAT1011", name:"Manikandan S",      caste:"Thevar",      gender:"Male",   language:"Tamil",     marital:"Single",           age:30, phone:"9876543221", photo:"https://i.pravatar.cc/80?img=12" },
-  { id:12, regId:"MAT1012", name:"Deepa Sundaram",    caste:"Naicker",     gender:"Female", language:"Telugu",    marital:"Widow",            age:32, phone:"9876543222", photo:"https://i.pravatar.cc/80?img=45" },
-  { id:13, regId:"MAT1013", name:"Rajesh Pandian",    caste:"Agamudayar",  gender:"Male",   language:"Tamil",     marital:"Single",           age:29, phone:"9876543223", photo:"https://i.pravatar.cc/80?img=14" },
-  { id:14, regId:"MAT1014", name:"Lakshmi Priya",     caste:"Vellalar",    gender:"Female", language:"Tamil",     marital:"Single",           age:26, phone:"9876543224", photo:"https://i.pravatar.cc/80?img=43" },
-  { id:15, regId:"MAT1015", name:"Balamurugan K",     caste:"Yadav",       gender:"Male",   language:"Tamil",     marital:"Single",           age:27, phone:"9876543225", photo:"https://i.pravatar.cc/80?img=16" },
-];
-
-const DUMMY_MALE   = DUMMY.filter(p => p.gender === 'Male');
-const DUMMY_FEMALE = DUMMY.filter(p => p.gender === 'Female');
-
-// 2 copies for seamless loop
-const DUMMY_MALE_LOOP   = [...DUMMY_MALE,   ...DUMMY_MALE];
-const DUMMY_FEMALE_LOOP = [...DUMMY_FEMALE, ...DUMMY_FEMALE];
+import { fetchProfiles } from './api';
+import { registerUser } from './userAuth';
+import { mockProfiles } from './mockProfiles';
 
 export default function Home() {
   const { t } = useTranslation();
@@ -45,9 +22,14 @@ export default function Home() {
   const [searchResult, setSearchResult] = useState(null);
   const [showSearchResultModal, setShowSearchResultModal] = useState(false);
   const [showContact, setShowContact] = useState(false);
-  const [registrationData, setRegistrationData] = useState({ createdFor: '', name: '', countryCode: '+91', phone: '' });
+  const [registrationData, setRegistrationData] = useState({ createdFor: '', name: '', countryCode: '+91', phone: '', username: '', password: '' });
+  const [signupError, setSignupError] = useState('');
+  const [signupBusy, setSignupBusy] = useState(false);
   const [isPausedMale,   setIsPausedMale]   = useState(false);
   const [isPausedFemale, setIsPausedFemale] = useState(false);
+  const [profiles, setProfiles] = useState([]);
+  const [profilesLoading, setProfilesLoading] = useState(true);
+  const [profilesError, setProfilesError] = useState(false);
 
   const maleScrollRef   = useRef(null);
   const femaleScrollRef = useRef(null);
@@ -55,6 +37,63 @@ export default function Home() {
   const femaleInnerRef  = useRef(null);
   const malePosRef      = useRef(null); // null = not yet initialised
   const femalePosRef    = useRef(null);
+
+  // ── Load profiles from the backend ──
+  useEffect(() => {
+    setProfilesLoading(true);
+    setProfilesError(false);
+    fetchProfiles()
+      .then((list) => { setProfiles(list); setProfilesError(false); })
+      .catch((err) => { console.error('Failed to load profiles:', err); setProfilesError(true); })
+      .finally(() => setProfilesLoading(false));
+  }, []);
+
+  // Use real backend profiles; fall back to TEST mock data only when the
+  // backend returned nothing or errored (e.g. Atlas IP not allowlisted yet).
+  // Once the API returns real profiles, the mocks are ignored automatically.
+  const usingMockProfiles = !profilesLoading && profiles.length === 0;
+  const displayProfiles = usingMockProfiles ? mockProfiles : profiles;
+
+  // Grooms / Brides split, each doubled for a seamless scroll loop.
+  const maleList   = displayProfiles.filter(p => p.gender === 'Male');
+  const femaleList = displayProfiles.filter(p => p.gender === 'Female');
+  const maleLoop   = [...maleList,   ...maleList];
+  const femaleLoop = [...femaleList, ...femaleList];
+
+  // ── Registration modal: create a user account (username + password) ──
+  const handleSignup = async (e) => {
+    e.preventDefault();
+    setSignupError('');
+
+    if (registrationData.username.trim().length < 3) {
+      setSignupError('Username must be at least 3 characters.');
+      return;
+    }
+    if (registrationData.password.length < 6) {
+      setSignupError('Password must be at least 6 characters.');
+      return;
+    }
+
+    setSignupBusy(true);
+    try {
+      await registerUser({
+        username: registrationData.username.trim(),
+        password: registrationData.password,
+        name: registrationData.name,
+        phone: registrationData.phone,
+        countryCode: registrationData.countryCode,
+        createdFor: registrationData.createdFor,
+      });
+      setShowRegistrationModal(false);
+      setRegistrationData({ createdFor: '', name: '', countryCode: '+91', phone: '', username: '', password: '' });
+      setFeedbackMessage('Welcome to MarryMe! Your account has been created.');
+      setTimeout(() => setFeedbackMessage(''), 4000);
+    } catch (err) {
+      setSignupError(err.message || 'Sign up failed. Please try again.');
+    } finally {
+      setSignupBusy(false);
+    }
+  };
 
   const adImages = [
     '/assets/addcarimg.png',
@@ -104,7 +143,7 @@ export default function Home() {
 
     animationId = requestAnimationFrame(animate);
     return () => { if (animationId) cancelAnimationFrame(animationId); };
-  }, [isPausedMale]);
+  }, [isPausedMale, maleList.length]);
 
   // ── FEMALE carousel: same logic ──
   useEffect(() => {
@@ -139,7 +178,7 @@ export default function Home() {
 
     animationId = requestAnimationFrame(animate);
     return () => { if (animationId) cancelAnimationFrame(animationId); };
-  }, [isPausedFemale]);
+  }, [isPausedFemale, femaleList.length]);
 
   const maleProfiles = [
     { id: 1, name: 'Arjun', age: '28' }, { id: 2, name: 'Vikram', age: '26' },
@@ -164,7 +203,7 @@ export default function Home() {
   const handleQuickSearchSubmit = (e) => {
     e.preventDefault();
     if (regNumber.trim()) {
-      const profile = DUMMY.find(p => p.regId.toLowerCase() === regNumber.toLowerCase());
+      const profile = profiles.find(p => p.regId.toLowerCase() === regNumber.toLowerCase());
       if (profile) {
         setSearchResult(profile); setShowSearchResultModal(true);
         setFeedbackMessage(t('home.profileSearch'));
@@ -175,7 +214,7 @@ export default function Home() {
       }
       return;
     }
-    const results = DUMMY.filter(profile => {
+    const results = profiles.filter(profile => {
       if (quickSearch.gender && profile.gender !== quickSearch.gender) return false;
       if (quickSearch.language && quickSearch.language !== 'Any' && profile.language !== quickSearch.language) return false;
       if (quickSearch.caste && profile.caste !== quickSearch.caste) return false;
@@ -216,7 +255,7 @@ export default function Home() {
         @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;0,700;1,400&family=Jost:wght@300;400;500;600&display=swap');
         * { box-sizing: border-box; margin: 0; padding: 0; }
         :root {
-          --maroon: #7B1C2E; --maroon-light: #9B2A40; --maroon-dark: #5A1620;
+          --maroon: #FF6347; --maroon-light: #9B2A40; --maroon-dark: #E5452C;
           --gold: #C9913A; --gold-light: #E8B76A; --gold-dark: #A97324;
           --cream: #fdf8f2; --cream-dark: #f5ede0;
           --text-dark: #2A1810; --text-mid: #5a3828; --text-light: #8a6a5a;
@@ -250,7 +289,7 @@ export default function Home() {
         .scroll-row { display: flex; white-space: nowrap; overflow: hidden; width: 100%; }
         .scroll-text {
           font-family: 'Jost', sans-serif; font-size: clamp(0.75rem, 1.5vw, 0.9rem);
-          color: var(--gold-light); font-weight: 500; letter-spacing: 0.05em;
+          color: #ffffff; font-weight: 500; letter-spacing: 0.05em;
           padding-left: 100%; padding-right: 30px;
           will-change: transform; animation: scrollLeft 50s linear infinite;
           flex-shrink: 0; display: inline-block;
@@ -555,6 +594,13 @@ export default function Home() {
         .profile-card-vertical:hover { background: rgba(123,28,46,0.04); }
         .profile-card-vertical:last-child { border-bottom: none; }
 
+        .carousel-empty-state {
+          display: flex; align-items: center; justify-content: center;
+          height: 100%; padding: 24px 16px; text-align: center;
+          font-family: 'Jost', sans-serif; font-size: 0.85rem;
+          color: var(--text-light); line-height: 1.5;
+        }
+
         .profile-image-vertical {
           width: 200px; height: 200px; object-fit: cover; border-radius: 4px;
           border: 2px solid rgba(201,145,58,0.3); flex-shrink: 0;
@@ -582,6 +628,51 @@ export default function Home() {
         .gender-label-icon { font-size: 0.85rem; }
         .gender-label-text { font-family: 'Jost', sans-serif; font-size: 0.65rem; font-weight: 700; letter-spacing: 0.15em; text-transform: uppercase; }
         .gender-label-count { margin-left: auto; font-family: 'Jost', sans-serif; font-size: 0.6rem; color: var(--text-light); background: rgba(201,145,58,0.1); padding: 1px 6px; border-radius: 8px; }
+
+        /* ── FEATURED PROFILES GRID (below Our Other Services) ── */
+        .featured-section { margin-top: 40px; }
+        .featured-heading {
+          font-family: 'Cormorant Garamond', 'Georgia', serif;
+          font-size: clamp(1.6rem, 4vw, 2.2rem); font-weight: 700;
+          color: var(--maroon); margin-bottom: 6px;
+        }
+        .featured-sub {
+          font-family: 'Jost', sans-serif; font-size: 0.85rem;
+          color: var(--text-light); margin-bottom: 22px;
+        }
+        .featured-grid {
+          display: grid; gap: 20px;
+          grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+        }
+        .fp-card {
+          background: #fff; border-radius: 14px; overflow: hidden;
+          box-shadow: 0 4px 14px rgba(139,0,0,0.08);
+          border: 1px solid rgba(139,0,0,0.10);
+          display: flex; flex-direction: column;
+          transition: transform 0.25s ease, box-shadow 0.25s ease;
+        }
+        .fp-card:hover { transform: translateY(-4px); box-shadow: 0 10px 28px rgba(139,0,0,0.18); }
+        .fp-imgwrap { position: relative; width: 100%; height: 240px; background: linear-gradient(135deg,#fdecea,#fff); }
+        .fp-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .fp-regid {
+          position: absolute; top: 10px; left: 10px;
+          background: rgba(255,255,255,0.92); color: #1a7a40;
+          font-family: 'Jost', sans-serif; font-size: 0.7rem; font-weight: 700;
+          padding: 3px 8px; border-radius: 6px; letter-spacing: 0.04em;
+        }
+        .fp-body { padding: 14px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+        .fp-name { font-family: 'Cormorant Garamond','Georgia',serif; font-size: 1.15rem; font-weight: 700; color: var(--text-dark); line-height: 1.2; }
+        .fp-meta { font-family: 'Jost', sans-serif; font-size: 0.8rem; color: var(--text-mid); }
+        .fp-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+        .fp-tag { font-family: 'Jost', sans-serif; font-size: 0.7rem; font-weight: 600; padding: 3px 9px; border-radius: 12px; }
+        .fp-btn {
+          margin-top: auto; width: 100%; border: none; cursor: pointer;
+          background: linear-gradient(135deg,#1a7a40,#27ae60); color: #fff;
+          font-family: 'Jost', sans-serif; font-size: 0.85rem; font-weight: 700;
+          padding: 11px; border-radius: 8px; transition: filter 0.2s;
+        }
+        .fp-btn:hover { filter: brightness(1.07); }
+        @media (max-width: 520px) { .featured-grid { grid-template-columns: repeat(2, 1fr); gap: 12px; } .fp-imgwrap { height: 180px; } }
 
         /* ── PROFILE SCROLLERS (bottom section) ── */
         .scroller-section { margin-top: 48px; }
@@ -667,7 +758,7 @@ export default function Home() {
       {/* Announcement Bar */}
       <div className="top-scroll-bar">
         <div className="scroll-row">
-          <span className="scroll-text">✨ Chennai Profiles – Find your perfect life partner ❤️ | Verified Profiles | 100% Secure | Tamil & English Support | Register Now ✨ | சென்னை ப்ரொஃபைல்ஸ் – உங்கள் வாழ்க்கை துணையை இன்று கண்டுபிடிக்கவும் ❤️ | உறுதிப்படுத்தப்பட்ட ப்ரொஃபைல்கள் | பாதுகாப்பான சேவை | இப்போது பதிவு செய்யுங்கள் ✨</span>
+          <span className="scroll-text">✨ MarryMe Matrimony – Find your perfect life partner ❤️ | Verified Profiles | 100% Secure | Tamil & English Support | Register Now ✨ | MarryMe Matrimony – உங்கள் வாழ்க்கை துணையை இன்று கண்டுபிடிக்கவும் ❤️ | உறுதிப்படுத்தப்பட்ட ப்ரொஃபைல்கள் | பாதுகாப்பான சேவை | இப்போது பதிவு செய்யுங்கள் ✨</span>
         </div>
       </div>
 
@@ -687,10 +778,6 @@ export default function Home() {
 
           {/* LEFT COLUMN */}
           <div className="col-left">
-            <button type="button" className="btn-create-profile" onClick={() => setShowRegistrationModal(true)}>
-              <span>{t('home.createNewProfile')}</span>
-            </button>
-
             <div className="card">
               <div className="card-header">
                 <div className="card-icon">🔍</div>
@@ -773,7 +860,7 @@ export default function Home() {
                 <div className="gender-label-bar">
                   <span className="gender-label-icon">👨</span>
                   <span className="gender-label-text" style={{ color: '#1a6ea8' }}>Grooms</span>
-                  <span className="gender-label-count">{DUMMY_MALE.length}</span>
+                  <span className="gender-label-count">{maleList.length}</span>
                 </div>
                 <div
                   className="profiles-scroller-vertical"
@@ -781,8 +868,17 @@ export default function Home() {
                   onMouseEnter={() => setIsPausedMale(true)}
                   onMouseLeave={() => setIsPausedMale(false)}
                 >
+                  {maleList.length === 0 ? (
+                    <div className="carousel-empty-state">
+                      {profilesLoading
+                        ? t('home.loadingProfiles') || 'Loading profiles…'
+                        : profilesError
+                          ? (t('home.profilesUnavailable') || 'Profiles are temporarily unavailable.')
+                          : (t('home.noGrooms') || 'No groom profiles yet.')}
+                    </div>
+                  ) : (
                   <div className="profiles-scroller-inner" ref={maleInnerRef}>
-                    {DUMMY_MALE_LOOP.map((profile, index) => {
+                    {maleLoop.map((profile, index) => {
                       const [bg, fg] = maritalColor(profile.marital);
                       return (
                         <div
@@ -807,6 +903,7 @@ export default function Home() {
                       );
                     })}
                   </div>
+                  )}
                 </div>
               </div>
 
@@ -815,7 +912,7 @@ export default function Home() {
                 <div className="gender-label-bar">
                   <span className="gender-label-icon">👩</span>
                   <span className="gender-label-text" style={{ color: '#c0392b' }}>Brides</span>
-                  <span className="gender-label-count">{DUMMY_FEMALE.length}</span>
+                  <span className="gender-label-count">{femaleList.length}</span>
                 </div>
                 <div
                   className="profiles-scroller-vertical"
@@ -823,8 +920,17 @@ export default function Home() {
                   onMouseEnter={() => setIsPausedFemale(true)}
                   onMouseLeave={() => setIsPausedFemale(false)}
                 >
+                  {femaleList.length === 0 ? (
+                    <div className="carousel-empty-state">
+                      {profilesLoading
+                        ? t('home.loadingProfiles') || 'Loading profiles…'
+                        : profilesError
+                          ? (t('home.profilesUnavailable') || 'Profiles are temporarily unavailable.')
+                          : (t('home.noBrides') || 'No bride profiles yet.')}
+                    </div>
+                  ) : (
                   <div className="profiles-scroller-inner" ref={femaleInnerRef}>
-                    {DUMMY_FEMALE_LOOP.map((profile, index) => {
+                    {femaleLoop.map((profile, index) => {
                       const [bg, fg] = maritalColor(profile.marital);
                       return (
                         <div
@@ -849,6 +955,7 @@ export default function Home() {
                       );
                     })}
                   </div>
+                  )}
                 </div>
               </div>
 
@@ -856,6 +963,61 @@ export default function Home() {
           </div>
         </div>
         {/* ══ END TOP ROW ══ */}
+
+        {/* ══ FEATURED PROFILES GRID ══ */}
+        {displayProfiles.length > 0 && (
+          <div className="featured-section">
+            <div className="ornament" style={{ marginTop: '8px' }}>
+              <div className="ornament-line" /><div className="ornament-diamond" /><div className="ornament-line" />
+            </div>
+            <div className="featured-heading">{t('home.featuredProfilesTitle', { defaultValue: 'Featured Profiles' })}</div>
+            <div className="featured-sub">{t('home.featuredProfilesSub', { defaultValue: 'Browse some of our recently added members' })}</div>
+            <div className="featured-grid">
+              {displayProfiles.slice(0, 12).map((profile) => {
+                const [bg, fg] = maritalColor(profile.marital);
+                const genderTag = profile.gender === 'Male'
+                  ? { bg: '#e8f4fd', fg: '#1a6ea8' }
+                  : { bg: '#fde8f0', fg: '#c0392b' };
+                return (
+                  <div
+                    key={profile.id}
+                    className="fp-card"
+                    onClick={() => navigate(`/detail/${profile.id}`, { state: { profile } })}
+                  >
+                    <div className="fp-imgwrap">
+                      <img
+                        src={profile.photo}
+                        alt={profile.name}
+                        className="fp-img"
+                        onError={(e) => { e.target.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(profile.name)}&background=${profile.gender === 'Male' ? '1a6ea8' : 'c0392b'}&color=fff&size=280`; }}
+                      />
+                      <span className="fp-regid">{profile.regId}</span>
+                    </div>
+                    <div className="fp-body">
+                      <div className="fp-name">{profile.name}</div>
+                      <div className="fp-meta">
+                        {profile.age ? `${profile.age} yrs` : ''}{profile.age && profile.caste ? ' · ' : ''}{profile.caste}
+                      </div>
+                      <div className="fp-tags">
+                        <span className="fp-tag" style={{ background: genderTag.bg, color: genderTag.fg }}>{getLabel(genderOptions, profile.gender) || profile.gender}</span>
+                        {profile.language && <span className="fp-tag" style={{ background: '#f5f0fa', color: '#7d3c98' }}>{getLabel(languageOptions, profile.language) || profile.language}</span>}
+                        <span className="fp-tag" style={{ background: bg, color: fg }}>{getLabel(maritalOptions, profile.marital) || profile.marital}</span>
+                      </div>
+                      <button
+                        type="button"
+                        className="fp-btn"
+                        onClick={(e) => { e.stopPropagation(); navigate(`/detail/${profile.id}`, { state: { profile } }); }}
+                      >
+                        {t('home.viewContact', { defaultValue: 'View Contact' })}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+        {/* ══ END FEATURED PROFILES GRID ══ */}
 
         {/* ══ FULL-WIDTH AD SECTION ══ */}
         <div className="ad-section">
@@ -945,20 +1107,15 @@ export default function Home() {
 
       {/* Registration Modal */}
       {showRegistrationModal && (
-        <div className="modal-overlay" onClick={() => setShowRegistrationModal(false)}>
+        <div className="modal-overlay" onClick={() => { setShowRegistrationModal(false); setSignupError(''); }}>
           <div className="modal-content" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
-              <button className="modal-close-btn" onClick={() => setShowRegistrationModal(false)}>✕</button>
+              <button className="modal-close-btn" onClick={() => { setShowRegistrationModal(false); setSignupError(''); }}>✕</button>
               <div className="modal-header-title">{t('login.headerTitle')}</div>
             </div>
             <div className="modal-body">
               <div className="modal-title">{t('login.subtitle')}</div>
-              <form onSubmit={(e) => {
-                e.preventDefault();
-                setFeedbackMessage(t('login.registrationInProgress'));
-                setShowRegistrationModal(false);
-                setTimeout(() => setFeedbackMessage(''), 3000);
-              }}>
+              <form onSubmit={handleSignup}>
                 <div className="modal-form-group">
                   <label className="modal-label">{t('login.profileCreatedFor')}</label>
                   <select className="modal-select" value={registrationData.createdFor}
@@ -994,12 +1151,42 @@ export default function Home() {
                       onChange={(e) => setRegistrationData({...registrationData, phone: e.target.value})} required />
                   </div>
                 </div>
-                <button type="submit" className="modal-button">
-                  <span>{t('login.registerFree')}</span>
-                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-                    <path d="M6 12l4-4-4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
-                  </svg>
+                <div className="modal-form-group">
+                  <label className="modal-label">Username</label>
+                  <input type="text" className="modal-input" placeholder="Choose a username"
+                    value={registrationData.username}
+                    onChange={(e) => setRegistrationData({...registrationData, username: e.target.value})} required />
+                </div>
+                <div className="modal-form-group">
+                  <label className="modal-label">Password</label>
+                  <input type="password" className="modal-input" placeholder="Create a password (min 6 characters)"
+                    value={registrationData.password}
+                    onChange={(e) => setRegistrationData({...registrationData, password: e.target.value})} required />
+                </div>
+
+                {signupError && (
+                  <div style={{ color: '#c0392b', fontSize: 13, margin: '4px 0 10px', fontFamily: 'Georgia,serif' }}>
+                    {signupError}
+                  </div>
+                )}
+
+                <button type="submit" className="modal-button" disabled={signupBusy}
+                  style={signupBusy ? { opacity: 0.7, cursor: 'not-allowed' } : undefined}>
+                  <span>{signupBusy ? 'Creating account…' : t('login.registerFree')}</span>
+                  {!signupBusy && (
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                      <path d="M6 12l4-4-4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
+                    </svg>
+                  )}
                 </button>
+                <div style={{ textAlign: 'center', marginTop: 12, fontSize: 13, color: '#777', fontFamily: 'Georgia,serif' }}>
+                  Already have an account?{' '}
+                  <span
+                    onClick={() => { setShowRegistrationModal(false); setSignupError(''); navigate('/login'); }}
+                    style={{ color: '#c0392b', fontWeight: 700, cursor: 'pointer', textDecoration: 'underline' }}>
+                    Log in
+                  </span>
+                </div>
                 <div className="modal-disclaimer">
                   {t('login.disclaimer')} <a href="#">{t('login.termsConditions')}</a> {t('login.and')} <a href="#">{t('login.privacyPolicy')}</a>
                 </div>
@@ -1033,12 +1220,12 @@ export default function Home() {
                     {(() => { const [bg,fg] = maritalColor(searchResult.marital); return <span style={{ padding: "4px 10px", borderRadius: 16, fontSize: 11, fontWeight: 600, background: bg, color: fg }}>{getLabel(maritalOptions, searchResult.marital)}</span>; })()}
                   </div>
                   <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 12, fontSize: 12, color: "#666" }}>
-                    <div><span style={{ fontWeight: 700, color: "#7B1C2E" }}>{t("search.casteLabel")}:</span> {searchResult.caste}</div>
-                    <div><span style={{ fontWeight: 700, color: "#7B1C2E" }}>{t("search.languageLabel")}:</span> {getLabel(languageOptions, searchResult.language)}</div>
+                    <div><span style={{ fontWeight: 700, color: "#FF6347" }}>{t("search.casteLabel")}:</span> {searchResult.caste}</div>
+                    <div><span style={{ fontWeight: 700, color: "#FF6347" }}>{t("search.languageLabel")}:</span> {getLabel(languageOptions, searchResult.language)}</div>
                   </div>
                   <div style={{ display: "flex", gap: 8, paddingTop: 10, borderTop: "1px solid #f0f0f0" }}>
                     <button onClick={() => { setShowSearchResultModal(false); navigate(`/detail/${searchResult.id}`, { state: { profile: searchResult } }); }}
-                      style={{ flex: 1, padding: "8px 12px", borderRadius: 6, border: "none", fontSize: 12, fontWeight: 600, cursor: "pointer", background: "linear-gradient(135deg,#7B1C2E,#9B2A40)", color: "#fff" }}>
+                      style={{ flex: 1, padding: "8px 12px", borderRadius: 6, border: "none", fontSize: 12, fontWeight: 600, cursor: "pointer", background: "linear-gradient(135deg,#FF6347,#9B2A40)", color: "#fff" }}>
                       {t("search.moreDetails") || "More Details"}
                     </button>
                     <button onClick={() => setShowContact(!showContact)}
@@ -1049,7 +1236,7 @@ export default function Home() {
                   {showContact && (
                     <div style={{ background: "#fdecea", padding: "10px 12px", borderRadius: 6, marginTop: 10, textAlign: "center", border: "1px solid #e0c8c8" }}>
                       <div style={{ fontSize: 11, color: "#666", marginBottom: 4 }}>{t("search.phoneLabel") || "Phone"}</div>
-                      <div style={{ fontSize: 14, fontWeight: 700, color: "#7B1C2E", fontFamily: "monospace", letterSpacing: "1px" }}>{maskPhone(searchResult.phone)}</div>
+                      <div style={{ fontSize: 14, fontWeight: 700, color: "#FF6347", fontFamily: "monospace", letterSpacing: "1px" }}>{maskPhone(searchResult.phone)}</div>
                     </div>
                   )}
                 </div>

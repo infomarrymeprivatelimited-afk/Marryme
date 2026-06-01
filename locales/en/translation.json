@@ -33,7 +33,7 @@
     "searchByReg": "Search by Reg. No.",
     "searchByRegSubtitle": "Access your profile directly",
     "regNumber": "Profile Registration Number",
-    "regNumberPlaceholder": "e.g. CMN-123456",
+    "regNumberPlaceholder": "e.g. M0001 or F0001",
     "findProfile": "Find Profile",
     "searchResults": "Search Results",
     "createNewProfile": "Create New Profile",
@@ -322,8 +322,8 @@
     "addressText": "Chennai, Tamil Nadu, India"
   },
   "footer": {
-    "brand": "Chennai Profiles",
-    "copyright": "© 2026 Chennai Profiles · All rights reserved",
+    "brand": "MarryMe Matrimony",
+    "copyright": "© 2026 MarryMe Matrimony · All rights reserved",
     "tagline": "Your trusted platform for finding love and companionship. We believe in bringing hearts together with trust, respect, and authenticity.",
     "contactUs": "Contact Us",
     "addressSection": "Address",
@@ -331,11 +331,11 @@
     "phone": "+91 98765 43210",
     "whatsapp": "WhatsApp: +91 98765 43210",
     "email": "info@chennaiprofiles.com",
-    "fullAddress": "Chennai Profiles Pvt. Ltd.\n123 Matrimony Street,\nChennai, Tamil Nadu 600001,\nIndia",
+    "fullAddress": "MarryMe Matrimony Pvt. Ltd.\n123 Matrimony Street,\nChennai, Tamil Nadu 600001,\nIndia",
     "terms": "Terms & Conditions",
     "privacy": "Privacy Policy",
     "aboutUs": "About Us",
-    "bottomText": "© 2026 Chennai Profiles · All Rights Reserved · Designed with ❤️ for Love"
+    "bottomText": "© 2026 MarryMe Matrimony · All Rights Reserved · Designed with ❤️ for Love"
   },
   "search": {
     "filterTitle": "🔍 Search Filters",
@@ -374,6 +374,7 @@
     "details": "Details",
     "phoneLabel": "Contact Number",
     "genderOptions": [
+      { "value": "Any",    "label": "Any"    },
       { "value": "Male",   "label": "Male"   },
       { "value": "Female", "label": "Female" }
     ],
@@ -448,6 +449,7 @@
     "profileNotFound": "Profile Not Found",
     "profileNotFoundDesc": "The profile you're looking for doesn't exist or has been removed.",
     "backToProfiles": "← Back to Profiles",
+    "regNo": "Reg. No.",
     "personalDetails": "Personal Details",
     "reportReason": "Please select the reason for reporting this profile:",
     "reportAlreadyMarried": "Already Married",

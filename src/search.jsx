@@ -1,28 +1,9 @@
 import { useState, useMemo, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { fetchProfiles } from "./api";
 
-// Static data kept as-is — values are locale-neutral keys used for filtering.
-// Labels shown in the UI come from the JSON via t("search.*Options").
-const DUMMY = [
-  { id:1,  regId:"MAT1001", name:"Aravind Kumar",    caste:"Brahmin",     gender:"Male",   language:"Tamil",     marital:"Single",           age:27, phone:"9876543211", photo:"https://i.pravatar.cc/80?img=11" },
-  { id:2,  regId:"MAT1002", name:"Priya Devi",        caste:"Vellalar",    gender:"Female", language:"Tamil",     marital:"Single",           age:24, phone:"9876543212", photo:"https://i.pravatar.cc/80?img=47" },
-  { id:3,  regId:"MAT1003", name:"Karthik Raja",      caste:"Gounder",     gender:"Male",   language:"Tamil",     marital:"Divorce",          age:31, phone:"9876543213", photo:"https://i.pravatar.cc/80?img=15" },
-  { id:4,  regId:"MAT1004", name:"Meena Lakshmi",     caste:"Nadar",       gender:"Female", language:"Tamil",     marital:"Widow",            age:29, phone:"9876543214", photo:"https://i.pravatar.cc/80?img=49" },
-  { id:5,  regId:"MAT1005", name:"Venkatesh Raman",   caste:"Pillai",      gender:"Male",   language:"Telugu",    marital:"Single",           age:26, phone:"9876543215", photo:"https://i.pravatar.cc/80?img=13" },
-  { id:6,  regId:"MAT1006", name:"Anitha Selvam",     caste:"Mudaliar",    gender:"Female", language:"Tamil",     marital:"Awaiting Divorce", age:33, phone:"9876543216", photo:"https://i.pravatar.cc/80?img=44" },
-  { id:7,  regId:"MAT1007", name:"Suresh Balaji",     caste:"Vishwakarma", gender:"Male",   language:"Tamil",     marital:"Single",           age:28, phone:"9876543217", photo:"https://i.pravatar.cc/80?img=17" },
-  { id:8,  regId:"MAT1008", name:"Kavitha Nair",      caste:"Others",      gender:"Female", language:"Malayalam", marital:"Single",           age:25, phone:"9876543218", photo:"https://i.pravatar.cc/80?img=48" },
-  { id:9,  regId:"MAT1009", name:"Dinesh Kannan",     caste:"Chettiar",    gender:"Male",   language:"Tamil",     marital:"Divorce",          age:35, phone:"9876543219", photo:"https://i.pravatar.cc/80?img=19" },
-  { id:10, regId:"MAT1010", name:"Saranya Priya",     caste:"Brahmin",     gender:"Female", language:"Tamil",     marital:"Single",           age:23, phone:"9876543220", photo:"https://i.pravatar.cc/80?img=46" },
-  { id:11, regId:"MAT1011", name:"Manikandan S",      caste:"Thevar",      gender:"Male",   language:"Tamil",     marital:"Single",           age:30, phone:"9876543221", photo:"https://i.pravatar.cc/80?img=12" },
-  { id:12, regId:"MAT1012", name:"Deepa Sundaram",    caste:"Naicker",     gender:"Female", language:"Telugu",    marital:"Widow",            age:32, phone:"9876543222", photo:"https://i.pravatar.cc/80?img=45" },
-  { id:13, regId:"MAT1013", name:"Rajesh Pandian",    caste:"Agamudayar",  gender:"Male",   language:"Tamil",     marital:"Single",           age:29, phone:"9876543223", photo:"https://i.pravatar.cc/80?img=14" },
-  { id:14, regId:"MAT1014", name:"Lakshmi Priya",     caste:"Vellalar",    gender:"Female", language:"Tamil",     marital:"Single",           age:26, phone:"9876543224", photo:"https://i.pravatar.cc/80?img=43" },
-  { id:15, regId:"MAT1015", name:"Balamurugan K",     caste:"Yadav",       gender:"Male",   language:"Tamil",     marital:"Single",           age:27, phone:"9876543225", photo:"https://i.pravatar.cc/80?img=16" },
-];
-
-const INIT = { gender:"Female", language:"Any", caste:"Any", sortId:"asc", ageFrom:"", ageTo:"", marital:"Any" };
+const INIT = { gender:"Any", language:"Any", caste:"Any", sortId:"asc", ageFrom:"", ageTo:"", marital:"Any" };
 
 export default function MatrimonySearch() {
   const navigate   = useNavigate();
@@ -35,7 +16,18 @@ export default function MatrimonySearch() {
   const [currentPage, setCurrentPage] = useState(1);
   const [viewMode, setViewMode] = useState("card");
   const [quickSearchData, setQuickSearchData] = useState(null);
+  const [profiles, setProfiles] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const itemsPerPage = 10;
+
+  // ── Load profiles from the backend ──
+  useEffect(() => {
+    fetchProfiles()
+      .then(setProfiles)
+      .catch((err) => setLoadError(err.message))
+      .finally(() => setLoading(false));
+  }, []);
 
   // ── Handle quick search results from home page ──
   useEffect(() => {
@@ -71,16 +63,18 @@ export default function MatrimonySearch() {
     }
     
     // Otherwise, apply normal filters
-    let d = [...DUMMY];
+    let d = [...profiles];
     if (applied.gender   !== "Any") d = d.filter(r => r.gender   === applied.gender);
     if (applied.language !== "Any") d = d.filter(r => r.language === applied.language);
     if (applied.caste    !== "Any") d = d.filter(r => r.caste    === applied.caste);
     if (applied.marital  !== "Any") d = d.filter(r => r.marital  === applied.marital);
     if (applied.ageFrom)            d = d.filter(r => r.age >= Number(applied.ageFrom));
     if (applied.ageTo)              d = d.filter(r => r.age <= Number(applied.ageTo));
-    d.sort((a, b) => applied.sortId === "asc" ? a.id - b.id : b.id - a.id);
+    d.sort((a, b) => applied.sortId === "asc"
+      ? String(a.id).localeCompare(String(b.id))
+      : String(b.id).localeCompare(String(a.id)));
     return d;
-  }, [applied, quickSearchData]);
+  }, [applied, quickSearchData, profiles]);
 
   // Helper: get translated label for a value from an options array
   const getLabel = (options, value) => {
@@ -254,7 +248,18 @@ export default function MatrimonySearch() {
               </div>
             </div>
 
-            {results.length === 0 ? (
+            {loading ? (
+              <div className="no-res">
+                <div style={{ fontSize:50, marginBottom:14 }}>⏳</div>
+                <div style={{ fontSize:16, color:"#bbb", fontFamily:"Georgia,serif" }}>{t("search.loading") || "Loading profiles…"}</div>
+              </div>
+            ) : loadError ? (
+              <div className="no-res">
+                <div style={{ fontSize:50, marginBottom:14 }}>⚠️</div>
+                <div style={{ fontSize:16, color:"#c0392b", marginBottom:6, fontFamily:"Georgia,serif" }}>{loadError}</div>
+                <div style={{ fontSize:13, color:"#ddd", fontFamily:"Georgia,serif" }}>Is the backend server running?</div>
+              </div>
+            ) : results.length === 0 ? (
               <div className="no-res">
                 <div style={{ fontSize:50, marginBottom:14 }}>🔎</div>
                 <div style={{ fontSize:16, color:"#bbb", marginBottom:6, fontFamily:"Georgia,serif" }}>{t("search.noResults")}</div>

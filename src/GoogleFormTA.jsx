@@ -102,7 +102,7 @@ export default function GoogleFormTA() {
     }
 
     try {
-      const response = await fetch('/API/register.php', {
+      const response = await fetch('/api/register', {
         method: 'POST',
         body: formDataToSend
       });

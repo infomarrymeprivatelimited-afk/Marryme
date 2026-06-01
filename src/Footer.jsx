@@ -30,7 +30,7 @@ export default function Footer() {
       <footer className="footer">
         <div className="footer-inner">
           <div className="footer-section">
-            <div className="footer-brand">Chennai <span>Profiles</span></div>
+            <div className="footer-brand">MarryMe <span>Matrimony</span></div>
             <div className="footer-copy">{t("footer.tagline")}</div>
           </div>
 

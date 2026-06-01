@@ -1,19 +1,70 @@
 // Detail.jsx
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { fetchFullProfile } from "./api";
+import { isUserLoggedIn, isProfileUnlocked, unlockContact, CONTACT_COST } from "./userAuth";
+import BuyPointsModal from "./BuyPointsModal.jsx";
 
 export default function Detail() {
   const { id } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
   const { t } = useTranslation();
-  const profile = location.state?.profile;
+
+  // Home/Search pass the *mapped* (flat summary) profile in router state.
+  // The full record — dob, family, photoPreviews, … — lives on its `.raw`
+  // property; use that for an instant render, then refetch by id so the page
+  // also works on a direct visit / reload.
+  const passed = location.state?.profile;
+  const [profile, setProfile] = useState(passed?.raw || passed || null);
   const [showContact, setShowContact] = useState(false);
   const [showReportModal, setShowReportModal] = useState(false);
   const [reportReason, setReportReason] = useState("");
   const [activePhoto, setActivePhoto] = useState(0);
   const [showLightbox, setShowLightbox] = useState(false);
+
+  // ── Points-gated contact unlock ──
+  const profileId = id || passed?.id || passed?.raw?._id || profile?._id;
+  const [unlocked, setUnlocked] = useState(() => isUserLoggedIn() && isProfileUnlocked(profileId));
+  const [unlocking, setUnlocking] = useState(false);
+  const [showBuyPrompt, setShowBuyPrompt] = useState(false);
+
+  // Reflect unlock status if it becomes known after the profile id resolves.
+  useEffect(() => {
+    if (isUserLoggedIn() && isProfileUnlocked(profileId)) setUnlocked(true);
+  }, [profileId]);
+
+  // Spend points (or reveal free if already unlocked) to view the contact.
+  const handleViewContact = async () => {
+    if (showContact) { setShowContact(false); return; }   // collapse if open
+    if (unlocked) { setShowContact(true); return; }        // already paid → free
+    if (!isUserLoggedIn()) {
+      navigate("/login", { state: { from: `/detail/${profileId}` } });
+      return;
+    }
+    setUnlocking(true);
+    try {
+      await unlockContact(profileId);
+      setUnlocked(true);
+      setShowContact(true);
+    } catch (err) {
+      if (err.status === 402 || err.code === "INSUFFICIENT_POINTS") {
+        setShowBuyPrompt(true);
+      } else {
+        alert(err.message || "Could not unlock contact. Please try again.");
+      }
+    } finally {
+      setUnlocking(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!id) return;
+    fetchFullProfile(id)
+      .then(setProfile)
+      .catch((err) => console.error("Failed to load profile:", err));
+  }, [id]);
 
   if (!profile) {
     return (
@@ -199,6 +250,22 @@ export default function Detail() {
             }}>
               {/* Photo + Thumbnails */}
               <div className="profile-top-photo" style={{ flexShrink:0 }}>
+                {/* Registration number — shown above the image */}
+                <div style={{
+                  width:180, marginBottom:10,
+                  display:"flex", alignItems:"center", justifyContent:"center", gap:8,
+                  padding:"8px 12px", borderRadius:12,
+                  background:"linear-gradient(135deg,#7d3c98,#5b2c82)",
+                  color:"#fff", boxShadow:"0 4px 14px rgba(120,80,160,0.25)",
+                }}>
+                  <span style={{ fontSize:11, fontWeight:600, letterSpacing:"0.06em", opacity:0.85, textTransform:"uppercase" }}>
+                    {t("detail.regNo", { defaultValue: "Reg. No." })}
+                  </span>
+                  <span style={{ fontSize:14, fontWeight:800, letterSpacing:"0.08em" }}>
+                    {p.regId || (p.gender === "Female" ? "F" : "M") + String(p._id || p.id || "").slice(-4).toUpperCase()}
+                  </span>
+                </div>
+
                 {/* Main Image (clickable) */}
                 {p.photoPreviews && p.photoPreviews.length > 0 ? (
                   <img
@@ -603,8 +670,8 @@ export default function Detail() {
                       <div>
                         <div style={{ fontSize:"0.65rem", fontWeight:700, color:"#5a3a8a", textTransform:"uppercase", letterSpacing:"0.09em", marginBottom:4 }}>{item.label}</div>
                         {item.isPhone && item.value ? (
-                          <a href={`tel:${item.value}`} style={{ fontSize:"1rem", color:"#5a3a8a", fontWeight:700, textDecoration:"none", letterSpacing:"0.04em" }}>
-                            {item.value.substring(0, 5) + '*'.repeat(5)}
+                          <a href={unlocked ? `tel:${item.value}` : undefined} style={{ fontSize:"1rem", color:"#5a3a8a", fontWeight:700, textDecoration:"none", letterSpacing:"0.04em" }}>
+                            {unlocked ? item.value : item.value.substring(0, 5) + '*'.repeat(5)}
                           </a>
                         ) : (
                           <div style={{
@@ -851,6 +918,14 @@ export default function Detail() {
               </div>
             )}
           </div>
+        )}
+
+        {/* Not-enough-points prompt → buy more */}
+        {showBuyPrompt && (
+          <BuyPointsModal
+            intro={`You need ${CONTACT_COST} points to view this contact.`}
+            onClose={() => setShowBuyPrompt(false)}
+          />
         )}
       </div>
     </>

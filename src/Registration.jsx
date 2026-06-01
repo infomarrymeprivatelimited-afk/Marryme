@@ -16,7 +16,7 @@ const SectionHeader = ({ icon, title }) => (
 const FormField = ({ label, required, error, children }) => (
   <div style={{ display: "flex", flexDirection: "column", gap: 6, width: "100%" }}>
     <label style={{ fontSize: "0.72rem", fontWeight: 700, color: "#7A1020", textTransform: "uppercase", letterSpacing: "0.08em", display: "flex", alignItems: "center", gap: 4 }}>
-      {required && <span style={{ color: "#C41E3A" }}>✦</span>}{label}
+      {label}{required && <span style={{ color: "#C41E3A" }}>*</span>}
     </label>
     {children}
     {error && <span style={{ fontSize: "0.72rem", color: "#C41E3A", fontStyle: "italic" }}>{error}</span>}
@@ -246,6 +246,8 @@ export default function PersonalFamilyForm() {
   const [errors, setErrors] = useState({});
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [showMissingModal, setShowMissingModal] = useState(false);
+  const [missingFields, setMissingFields] = useState([]);
   const [downloadingPDF, setDownloadingPDF] = useState(false);
   const [pdfLanguage, setPdfLanguage] = useState("en");
 
@@ -382,10 +384,28 @@ export default function PersonalFamilyForm() {
     return e;
   };
 
+  // Maps a validated field key → its human-readable label for the popup.
+  const fieldLabels = () => ({
+    name: t("registration.name"),
+    gender: t("registration.gender"),
+    dob: t("registration.dob"),
+    motherTongue: t("registration.motherTongue"),
+    maritalStatus: t("registration.maritalStatus"),
+    placeBirth: t("registration.placeBirth"),
+    nativity: t("registration.nativity"),
+    contactNumber: t("registration.contactNumber"),
+  });
+
   const handleSubmit = async () => {
     const errs = validate();
     setErrors(errs);
-    if (Object.keys(errs).length > 0) return;
+    if (Object.keys(errs).length > 0) {
+      const labels = fieldLabels();
+      setMissingFields(Object.keys(errs).map(k => labels[k] || k));
+      setShowMissingModal(true);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
     setSubmitting(true);
     try {
       const formData = new FormData();
@@ -393,7 +413,7 @@ export default function PersonalFamilyForm() {
       photos.forEach((p, i) => { if (p) formData.append(`photo${i + 1}`, p); });
       if (horoscopePhotos.rasi) formData.append("rasiPhoto", horoscopePhotos.rasi);
       if (horoscopePhotos.amsam) formData.append("amsamPhoto", horoscopePhotos.amsam);
-      const res = await fetch("/API/register.php", { method: "POST", body: formData });
+      const res = await fetch("/api/register", { method: "POST", body: formData });
       const data = await res.json();
       if (data.success) { setSubmitted(true); } else { alert(data.message || "Registration failed"); }
     } catch { alert("Network error. Please try again."); }
@@ -995,11 +1015,59 @@ export default function PersonalFamilyForm() {
             </button>
           </div>
           <p style={{ textAlign: "center", color: "#C4A0A8", fontSize: "0.75rem", marginTop: 12 }}>
-            <span style={{ color: "#C41E3A" }}>✦</span> Fields marked with ✦ are mandatory
+            <span style={{ color: "#C41E3A" }}>*</span> Fields marked with * are mandatory
           </p>
 
         </div>
       </div>
+
+      {/* ── Missing-mandatory-fields popup ─────────────────────────────── */}
+      {showMissingModal && (
+        <div
+          onClick={() => setShowMissingModal(false)}
+          style={{
+            position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)",
+            zIndex: 9999, display: "flex", alignItems: "center",
+            justifyContent: "center", padding: 20,
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              background: "#fff", borderRadius: 16, padding: "28px 30px",
+              maxWidth: 420, width: "100%",
+              boxShadow: "0 20px 60px rgba(0,0,0,0.3)",
+              borderTop: "5px solid #C41E3A", fontFamily: "'Lato',sans-serif",
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 8 }}>
+              <span style={{ fontSize: 26 }}>⚠️</span>
+              <h3 style={{ margin: 0, color: "#8B0000", fontSize: "1.2rem", fontWeight: 700 }}>
+                {t("registration.missingFieldsTitle", { defaultValue: "Please complete the required fields" })}
+              </h3>
+            </div>
+            <p style={{ margin: "0 0 14px", color: "#7A1020", fontSize: "0.88rem" }}>
+              {t("registration.missingFieldsDesc", { defaultValue: "The following mandatory fields are missing or invalid:" })}
+            </p>
+            <ul style={{ margin: "0 0 22px", paddingLeft: 22, color: "#2A0A0E", fontSize: "0.9rem", lineHeight: 1.9 }}>
+              {missingFields.map((f) => (
+                <li key={f}><strong>{f}</strong></li>
+              ))}
+            </ul>
+            <button
+              type="button"
+              onClick={() => setShowMissingModal(false)}
+              style={{
+                width: "100%", background: "linear-gradient(135deg,#8B0000,#C41E3A)",
+                color: "#fff", border: "none", padding: "12px", borderRadius: 10,
+                fontWeight: 700, cursor: "pointer", fontSize: "0.92rem", letterSpacing: "0.04em",
+              }}
+            >
+              {t("registration.missingFieldsOk", { defaultValue: "OK, I'll fix it" })}
+            </button>
+          </div>
+        </div>
+      )}
     </>
   );
 }

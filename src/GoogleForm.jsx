@@ -105,7 +105,7 @@ export default function GoogleForm() {
     }
 
     try {
-      const response = await fetch('/API/register.php', {
+      const response = await fetch('/api/register', {
         method: 'POST',
         body: formDataToSend
       });
@@ -146,7 +146,7 @@ export default function GoogleForm() {
       {/* Header */}
       <div className="form-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '24px' }}>
         <div style={{ flex: 1 }}>
-          <h1>CHENNAI PROFILES</h1>
+          <h1>MARRYME MATRIMONY</h1>
           <div className="subtitle">Register your profile</div>
           <div className="notice">
             <strong>Profile Registration Form</strong><br />

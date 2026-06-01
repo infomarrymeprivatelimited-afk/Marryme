@@ -1,10 +1,32 @@
-import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { getUser, logoutUser, refreshUser } from './userAuth';
+import BuyPointsModal from './BuyPointsModal.jsx';
 
 export default function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [showBuyPoints, setShowBuyPoints] = useState(false);
   const { t, i18n } = useTranslation();
+  const navigate = useNavigate();
+
+  // Track the logged-in user; refresh when auth changes anywhere in the app.
+  const [user, setUser] = useState(getUser());
+  useEffect(() => {
+    const handler = () => setUser(getUser());
+    window.addEventListener('userAuthChanged', handler);
+    return () => window.removeEventListener('userAuthChanged', handler);
+  }, []);
+
+  // On mount, if logged in, sync the latest points balance from the server.
+  useEffect(() => {
+    if (getUser()) refreshUser().catch(() => {});
+  }, []);
+
+  const handleUserLogout = () => {
+    logoutUser();
+    navigate('/');
+  };
 
   const handleLanguageChange = (lng) => {
     i18n.changeLanguage(lng);
@@ -204,7 +226,7 @@ export default function Navbar() {
             top: 60px;
             left: 0;
             right: 0;
-            background: linear-gradient(135deg, #6B1825 0%, #5A1620 100%);
+            background: linear-gradient(135deg, #FF6347 0%, #E5452C 100%);
             display: flex;
             flex-direction: column;
             gap: 0;
@@ -390,7 +412,7 @@ export default function Navbar() {
       `}</style>
 
       <nav style={{
-        background: 'linear-gradient(135deg, #7B1C2E 0%, #5A1620 100%)',
+        background: 'linear-gradient(135deg, #FF6347 0%, #E5452C 100%)',
         padding: 'clamp(12px, 2.5vw, 16px) clamp(16px, 5vw, 30px)',
         display: 'flex',
         justifyContent: 'space-between',
@@ -408,12 +430,12 @@ export default function Navbar() {
         <Link to="/" style={{ textDecoration: 'none', color: 'inherit', display: 'flex', flexShrink: 0 }}>
           <div className="navbar-brand-container">
             <div className="navbar-logo">
-              <img src="/assets/chennai_profiles.png" alt="Chennai Profiles Logo" 
+              <img src="/assets/chennai_profiles.png" alt="MarryMe Matrimony Logo"
                 onError={(e) => { e.target.style.display = 'none'; }} />
             </div>
             <div className="navbar-brand-text">
-              <div className="navbar-brand-title">Chennai</div>
-              <div className="navbar-brand-subtitle">Profiles</div>
+              <div className="navbar-brand-title">MarryMe</div>
+              <div className="navbar-brand-subtitle">Matrimony</div>
             </div>
           </div>
         </Link>
@@ -442,7 +464,7 @@ export default function Navbar() {
             {t('navbar.home')}
           </Link>
           
-          {/* <Link to="/registration" style={navLinkStyle}
+          <Link to="/registration" style={navLinkStyle}
             onMouseEnter={(e) => {
               e.target.style.color = '#E8B76A';
               e.target.style.backgroundColor = 'rgba(232,183,106,0.1)';
@@ -454,7 +476,7 @@ export default function Navbar() {
               e.target.style.transform = 'translateY(0)';
             }}>
             {t('navbar.registration')}
-          </Link> */}
+          </Link>
 
           <Link to="/search" style={navLinkStyle}
             onMouseEnter={(e) => {
@@ -484,8 +506,38 @@ export default function Navbar() {
             {t('navbar.contact')}
           </Link>
 
+          {/* User Login / Logout */}
+          <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 10 }}>
+            {user ? (
+              <>
+                <span style={{ color: '#E8B76A', fontSize: 14, fontWeight: 600, whiteSpace: 'nowrap' }}>
+                  Hi, {user.name ? user.name.split(' ')[0] : user.username}
+                </span>
+                <span onClick={() => setShowBuyPoints(true)} title="Buy points"
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 5, cursor: 'pointer', whiteSpace: 'nowrap', background: 'rgba(232,183,106,0.18)', border: '1px solid rgba(232,183,106,0.6)', color: '#fff8f2', borderRadius: 20, padding: '5px 12px', fontSize: 13, fontWeight: 700 }}
+                  onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'rgba(232,183,106,0.32)'; }}
+                  onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'rgba(232,183,106,0.18)'; }}>
+                  ⭐ {user.points ?? 0} pts <span style={{ opacity: 0.85, fontWeight: 600 }}>＋</span>
+                </span>
+                <span onClick={handleUserLogout}
+                  style={{ ...navLinkStyle, border: '1px solid rgba(232,183,106,0.5)' }}
+                  onMouseEnter={(e) => { e.target.style.backgroundColor = 'rgba(232,183,106,0.15)'; }}
+                  onMouseLeave={(e) => { e.target.style.backgroundColor = 'transparent'; }}>
+                  Logout
+                </span>
+              </>
+            ) : (
+              <Link to="/login"
+                style={{ ...navLinkStyle, border: '1px solid rgba(232,183,106,0.5)' }}
+                onMouseEnter={(e) => { e.target.style.color = '#E8B76A'; e.target.style.backgroundColor = 'rgba(232,183,106,0.15)'; }}
+                onMouseLeave={(e) => { e.target.style.color = '#fdf8f2'; e.target.style.backgroundColor = 'transparent'; }}>
+                Login
+              </Link>
+            )}
+          </div>
+
           {/* Language Switcher */}
-          <select 
+          <select
             value={i18n.language}
             onChange={(e) => handleLanguageChange(e.target.value)}
             style={{
@@ -534,7 +586,14 @@ export default function Navbar() {
           <Link to="/registration" style={{ textDecoration: 'none', color: 'inherit' }} onClick={() => setMenuOpen(false)}>{t('navbar.registration')}</Link>
           <Link to="/search" style={{ textDecoration: 'none', color: 'inherit' }} onClick={() => setMenuOpen(false)}>{t('navbar.search')}</Link>
           <Link to="/contact" style={{ textDecoration: 'none', color: 'inherit' }} onClick={() => setMenuOpen(false)}>{t('navbar.contact')}</Link>
-          <select 
+          {user ? (
+            <span onClick={() => { handleUserLogout(); setMenuOpen(false); }} style={{ cursor: 'pointer', color: 'inherit' }}>
+              Logout ({user.name ? user.name.split(' ')[0] : user.username})
+            </span>
+          ) : (
+            <Link to="/login" style={{ textDecoration: 'none', color: 'inherit' }} onClick={() => setMenuOpen(false)}>Login</Link>
+          )}
+          <select
             value={i18n.language}
             onChange={(e) => { handleLanguageChange(e.target.value); setMenuOpen(false); }}
             style={{
@@ -554,6 +613,10 @@ export default function Navbar() {
           </select>
         </div>
       </nav>
+
+      {showBuyPoints && (
+        <BuyPointsModal onClose={() => setShowBuyPoints(false)} />
+      )}
     </>
   );
 }

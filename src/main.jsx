@@ -13,6 +13,15 @@ import TermsAndConditions from './TermsAndConditions.jsx'
 import Search from './search.jsx'
 import GoogleForm from './GoogleForm.jsx'
 import GoogleFormTA from './GoogleFormTA.jsx'
+import UserLogin from './UserLogin.jsx'
+import UserSignup from './UserSignup.jsx'
+import RequireAuth from './RequireAuth.jsx'
+import AdminLogin from './admin/AdminLogin.jsx'
+import AdminLayout from './admin/AdminLayout.jsx'
+import AdminDashboard from './admin/AdminDashboard.jsx'
+import AdminProfiles from './admin/AdminProfiles.jsx'
+import AdminProfileEdit from './admin/AdminProfileEdit.jsx'
+import AdminUsers from './admin/AdminUsers.jsx'
 import './index.css'
 import './i18n.js'
 
@@ -28,23 +37,38 @@ function ScrollToTop() {
 }
 
 function App() {
+  // The admin panel has its own chrome — hide the public navbar/footer there.
+  const { pathname } = useLocation();
+  const isAdmin = pathname.startsWith('/admin');
+
   return (
     <div>
       <ScrollToTop />
-      <Navbar />
+      {!isAdmin && <Navbar />}
       <Routes>
-        <Route path="/" element={<Home />} />
-        <Route path="/registration" element={<Registration />} />
+        <Route path="/" element={<RequireAuth><Home /></RequireAuth>} />
+        <Route path="/registration" element={<RequireAuth><Registration /></RequireAuth>} />
         <Route path="/google-form" element={<GoogleForm />} />
         <Route path="/google-form-ta" element={<GoogleFormTA />} />
-        <Route path="/contact" element={<Contact />} />
+        <Route path="/contact" element={<RequireAuth><Contact /></RequireAuth>} />
         <Route path="/detail/:id" element={<Detail />} />
         <Route path="/privacy-policy" element={<PrivacyPolicy />} />
         <Route path="/about-us" element={<AboutUs />} />
         <Route path="/terms-and-conditions" element={<TermsAndConditions />} />
-        <Route path="/search" element={<Search />} />
+        <Route path="/search" element={<RequireAuth><Search /></RequireAuth>} />
+        <Route path="/login" element={<UserLogin />} />
+        <Route path="/signup" element={<UserSignup />} />
+
+        {/* Admin panel */}
+        <Route path="/admin/login" element={<AdminLogin />} />
+        <Route path="/admin" element={<AdminLayout />}>
+          <Route index element={<AdminDashboard />} />
+          <Route path="profiles" element={<AdminProfiles />} />
+          <Route path="profiles/:id" element={<AdminProfileEdit />} />
+          <Route path="users" element={<AdminUsers />} />
+        </Route>
       </Routes>
-      <Footer />
+      {!isAdmin && <Footer />}
     </div>
   )
 }
